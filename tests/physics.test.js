@@ -199,6 +199,22 @@ describe('bike physics', () => {
     expect(Math.abs(bike.v - expected) / expected).toBeLessThan(0.02);
   });
 
+  it('scales pedal acceleration with a partial trigger press', () => {
+    const terrain = createPlaneTerrain();
+    const acceleration = (throttle) => {
+      const bike = createBike({ x: 0, z: -50 }, terrain);
+      bike.v = 5;
+      stepBike(bike, { ...noInput, throttle }, terrain, [], DT);
+      return bike.aLong;
+    };
+
+    const coasting = acceleration(0);
+    const fullPedal = acceleration(1) - coasting;
+    expect(fullPedal).toBeGreaterThan(0);
+    expect(acceleration(0.25) - coasting).toBeCloseTo(fullPedal * 0.25, 10);
+    expect(acceleration(0.75) - coasting).toBeCloseTo(fullPedal * 0.75, 10);
+  });
+
   it('reaches pedal-power-limited speed on flat ground', () => {
     const terrain = createPlaneTerrain();
     const bike = createBike({ x: 0, z: 0 }, terrain);

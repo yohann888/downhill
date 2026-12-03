@@ -262,7 +262,7 @@ export function stepBike(state, input, terrain, obstacles, dt) {
       -G * sinTheta -
       surface.crr * G * cosTheta * (state.v > 0 ? 1 : 0) -
       drag +
-      (input.throttle ? pedalForce / M : 0) -
+      (clamp(input.throttle ?? 0, 0, 1) * pedalForce) / M -
       brakeDemand +
       boostAcceleration;
 
