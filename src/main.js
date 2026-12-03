@@ -25,6 +25,7 @@ import { getCommentary, getLeaderboard, postRun } from './api.js';
 import { buildRankOverlayRows, displayName, rivalLine } from './leaderboard.js';
 import { createRecorder, sampleGhost } from './ghost.js';
 import { getEditableKeyboardTarget } from './keyboard.js';
+import { createGamepadInput, mergeRideInput } from './gamepad.js';
 import { savePhoto } from './photo.js';
 import { ghostTimeAtZ, loadBestSplits, saveBestSplits, splitDelta } from './splits.js';
 import { createDodgeTracker, updateDodgeTracker } from './dodge.js';
@@ -39,8 +40,14 @@ const CRASH_PENALTY = 3;
 const RESPAWN_DELAY = 1.6;
 const queryParams = new URLSearchParams(window.location.search);
 const qualityMode = queryParams.get('quality');
-const initialQuality = qualityMode === 'low' ? 3 : 0;
 const benchMode = queryParams.has('bench');
+const isXbox = /Xbox/i.test(navigator.userAgent);
+const initialQuality = qualityMode === 'low' ? 3 : isXbox && !qualityMode && !benchMode ? 2 : 0;
+const rootClasses = document.documentElement.classList;
+rootClasses.toggle('xbox', isXbox);
+try {
+  if ('gamepadInputEmulation' in navigator) navigator.gamepadInputEmulation = 'gamepad';
+} catch {}
 const autoQualityEnabled = qualityMode !== 'high' && !benchMode;
 const debug = queryParams.has('debug');
 const requestedTime = queryParams.get('time');
@@ -434,7 +441,7 @@ for (const option of RIDER_OPTIONS) {
     selectedRider = saveRiderPreference(option.id);
     syncRiderUi(true);
     await applySelectedRider();
-    button.blur();
+    if (!rootClasses.contains('gamepad-active')) button.blur();
   });
   riderButtons.set(option.id, button);
   menuRider.append(button);
@@ -464,7 +471,7 @@ for (const track of audio.tracks) {
     }
     audio.setMusic(track.id);
     syncMusicUi();
-    button.blur();
+    if (!rootClasses.contains('gamepad-active')) button.blur();
   });
   menuMusic.append(button);
 }
@@ -482,7 +489,7 @@ ui.mute.addEventListener('click', () => {
   syncMuteButton();
   if (muted) youtubePlayer?.pauseVideo();
   else if (youtubeRequested && audio.music.id === 'youtube') youtubePlayer?.playVideo();
-  ui.mute.blur();
+  if (!rootClasses.contains('gamepad-active')) ui.mute.blur();
 });
 ui.music.addEventListener('click', () => {
   youtubeErrorActive = false;
@@ -500,7 +507,7 @@ function setTimeMode(mode, persist = true) {
 }
 ui.timeToggle.addEventListener('click', () => {
   setTimeMode(timeMode === 'night' ? 'day' : 'night');
-  ui.timeToggle.blur();
+  if (!rootClasses.contains('gamepad-active')) ui.timeToggle.blur();
 });
 ui.photo.addEventListener('click', () => {
   void takePhoto();
@@ -524,9 +531,14 @@ function unlockAudioOnFirstGesture() {
   void audio.unlock();
 }
 for (const type of firstGestureEvents) document.addEventListener(type, unlockAudioOnFirstGesture, true);
+for (const type of ['pointerdown', 'keydown']) {
+  document.addEventListener(type, () => rootClasses.remove('gamepad-active'), true);
+}
 
 const keys = { left: false, right: false, throttle: false, brake: false, jump: false };
 let jumpQueued = false;
+const pollGamepad = createGamepadInput();
+let gamepadJumpArmed = false;
 const touchControls = document.querySelector('#touch');
 const touchButtons = [...document.querySelectorAll('#touch button')];
 function setKey(key, value) {
@@ -653,6 +665,7 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('blur', () => {
   for (const k in keys) setKey(k, false);
   jumpQueued = false;
+  gamepadJumpArmed = false;
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.mode === 'riding') pauseGame();
@@ -690,12 +703,80 @@ ui.leaderboardOverlay.addEventListener('click', (event) => {
   if (event.target === ui.leaderboardOverlay) closeLeaderboard();
 });
 
-const readInput = () => ({
-  throttle: keys.throttle ? 1 : 0,
-  brake: keys.brake ? 1 : 0,
-  steer: (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
-  jump: keys.jump || jumpQueued ? 1 : 0,
-});
+function gamepadMenuItems() {
+  if (!ui.leaderboardOverlay.hidden) return [ui.leaderboardClose, ui.fullLeaderboard];
+  if (game.mode === 'paused') return [ui.pauseResume, ui.pauseRestart, ui.pauseMenu];
+  if (game.waveMode) return [ui.rideAgain, ui.leaderboardWave, ui.waveMenu];
+  if (game.mode === 'finished') {
+    return [...ui.initialSlots, ui.submitButton, ui.button, ui.leaderboardFinish, ui.menuButton];
+  }
+  return [
+    ui.button, ui.leaderboardTitle, ...riderButtons.values(), ...menuMusic.querySelectorAll('button'),
+    youtubeLink, youtubePlay, ui.timeToggle, ui.mute,
+  ];
+}
+
+function focusGamepadMenu() {
+  const items = gamepadMenuItems().filter((item) => !item.disabled && item.getClientRects().length);
+  if (!items.includes(document.activeElement)) items[0]?.focus();
+  return items;
+}
+
+function handleGamepadMenu(pad) {
+  if (pad.back) {
+    if (!ui.leaderboardOverlay.hidden) closeLeaderboard();
+    else if (game.mode === 'paused') resumeGame();
+    else if (game.mode === 'finished') showMenu();
+    return;
+  }
+  const items = focusGamepadMenu();
+  const current = document.activeElement;
+  const index = items.indexOf(current);
+  if (index < 0) return;
+  const initial = ui.initialSlots.indexOf(current);
+  const backwards = pad.direction === 'up' || pad.direction === 'left';
+  if (pad.confirm) {
+    if (initial !== -1) items[index + 1]?.focus();
+    else if (current === ui.fullLeaderboard) ui.leaderboardClose.focus();
+    else current.click();
+  } else if (pad.direction) {
+    if (initial !== -1 && (pad.direction === 'up' || pad.direction === 'down')) {
+      stepInitial(initial, backwards ? 1 : -1);
+    } else if (current === ui.fullLeaderboard && (pad.direction === 'down'
+        || (pad.direction === 'up' && current.scrollTop > 0))) {
+      current.scrollTop += backwards ? -64 : 64;
+    } else {
+      items[(index + (backwards ? -1 : 1) + items.length) % items.length].focus();
+    }
+  }
+}
+
+function readGamepad(now) {
+  let pads;
+  try { pads = navigator.getGamepads?.(); } catch {}
+  const pad = pollGamepad(pads, now);
+  if (document.hidden || !document.hasFocus()) return null;
+  const riding = game.mode === 'riding' && ui.leaderboardOverlay.hidden;
+  if (!riding || !pad.connected) gamepadJumpArmed = false;
+  if (riding && pad.connected && !pad.jump) gamepadJumpArmed = true;
+  if (pad.anyPressed || pad.direction) rootClasses.add('gamepad-active');
+
+  if (pad.pause && ui.leaderboardOverlay.hidden) {
+    if (game.mode === 'riding') pauseGame();
+    else if (game.mode === 'paused') resumeGame();
+    else if (game.mode === 'ready') start();
+    return null;
+  }
+  if (pad.anyPressed && game.mode !== 'paused') void audio.unlock();
+  if (!riding) {
+    if ((pad.confirm || pad.back || pad.direction) && (game.mode !== 'crashed' || !ui.leaderboardOverlay.hidden)) {
+      handleGamepadMenu(pad);
+    }
+    return null;
+  }
+  if (gamepadJumpArmed && pad.confirm) jumpQueued = true;
+  return { ...pad, jump: gamepadJumpArmed && pad.jump };
+}
 
 const game = {
   mode: 'ready',
@@ -1509,6 +1590,7 @@ function startWave(result, playerRun) {
   waveStartedAt = performance.now();
   model.setWavePose(true, 0);
   ui.overlay.classList.add('hidden');
+  if (rootClasses.contains('gamepad-active')) focusGamepadMenu();
   camera.position.copy(waveCameraPos);
   camera.lookAt(waveCameraLook);
   camera.fov = 48;
@@ -1600,6 +1682,7 @@ function showMenu() {
   ui.overlay.classList.add('start');
   ui.overlay.classList.remove('hidden');
   syncYouTubeUi();
+  if (rootClasses.contains('gamepad-active')) focusGamepadMenu();
   ui.flash.classList.remove('show');
   ui.subtitle.classList.remove('show');
   snapCamera();
@@ -1901,6 +1984,7 @@ function renderCurrentFrame() {
 }
 
 function frame(now) {
+  const pad = readGamepad(now);
   const frameDt = Math.max(0, (now - last) / 1000);
   const dt = Math.min(0.1, frameDt);
   last = now;
@@ -1915,12 +1999,12 @@ function frame(now) {
   } else {
     accumulator = 0;
   }
-  const input = readInput();
+  const input = mergeRideInput(keys, pad, jumpQueued);
   let steps = 0;
   while (!paused && accumulator >= DT && steps < 12) {
     simulate(input);
     jumpQueued = false;
-    input.jump = keys.jump ? 1 : 0;
+    input.jump = keys.jump || pad?.jump ? 1 : 0;
     ghostRecorder.sample(game.time, game.bike);
     accumulator -= DT;
     steps += 1;

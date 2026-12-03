@@ -297,6 +297,39 @@ body:has(#overlay:not(.hidden)) #brand-badge { visibility: hidden; }
 #full-leaderboard-list .leaderboard td:nth-child(2) { min-width: 0; max-width: calc(100% - 164px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #full-leaderboard-list .leaderboard .player-row { background: rgba(34,232,255,.15); color: #ffe14a; }
 
+.gamepad-guide { display: none; }
+.xbox .gamepad-guide, .gamepad-active .gamepad-guide {
+  display: block;
+  margin: 10px 0;
+  font-size: 13px;
+}
+#finish-controls .gamepad-guide { grid-column: 1 / -1; grid-row: 1; }
+.gamepad-active :is(button, input, #full-leaderboard-list):focus {
+  outline: 3px solid #ffe14a;
+  outline-offset: 3px;
+}
+
+.xbox {
+  --tv-safe-x: 5vw;
+  --tv-safe-y: 5vh;
+}
+.xbox #hud { inset: var(--tv-safe-y) var(--tv-safe-x); }
+.xbox #touch { display: none; }
+.xbox :is(#overlay, #pause-overlay, #leaderboard-overlay) {
+  padding: var(--tv-safe-y) var(--tv-safe-x);
+}
+.xbox #overlay .panel { max-height: 100%; }
+.xbox #overlay.start .panel { scroll-padding-bottom: var(--start-footer-height); }
+.xbox .production-credits { max-width: 100%; }
+.xbox .full-board-panel { max-height: 100%; }
+.xbox #wave-panel {
+  top: calc(var(--tv-safe-y) + 14px);
+  left: calc(var(--tv-safe-x) + 14px);
+  max-height: calc(100% - 2 * var(--tv-safe-y) - 28px);
+}
+.xbox :is(#brand-badge, #brand-badge-wave) { bottom: calc(18px + var(--tv-safe-y)); }
+.xbox #commentary-subtitle { bottom: calc(100px + var(--tv-safe-y)); }
+
 @media (max-width: 600px) {
   #pickup-timers { top: calc(env(safe-area-inset-top) + 152px); left: 10px; max-width: calc(100vw - 20px); flex-wrap: wrap; }
   .pickup-timer { font-size: 10px; }
