@@ -26,6 +26,7 @@ import { buildRankOverlayRows, displayName, rivalLine } from './leaderboard.js';
 import { createRecorder, sampleGhost } from './ghost.js';
 import { getEditableKeyboardTarget } from './keyboard.js';
 import { createGamepadInput, mergeRideInput } from './gamepad.js';
+import { INITIALS_CHARS, stepInitialValue } from './initials.js';
 import { savePhoto } from './photo.js';
 import { ghostTimeAtZ, loadBestSplits, saveBestSplits, splitDelta } from './splits.js';
 import { createDodgeTracker, updateDodgeTracker } from './dodge.js';
@@ -173,16 +174,9 @@ function syncHudButton(button, label) {
   button.setAttribute('aria-label', label);
   button.title = label;
 }
-const INITIALS_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 function setInitials(value) {
   const initials = String(value || 'AAA').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
-  ui.initialSlots.forEach((slot, index) => {
-    const character = initials[index] || '';
-    slot.dataset.value = character;
-    slot.textContent = character || '_';
-    slot.setAttribute('aria-valuetext', character || 'blank');
-    slot.setAttribute('aria-valuenow', String(Math.max(0, INITIALS_CHARS.indexOf(character))));
-  });
+  ui.initialSlots.forEach((_, index) => setSlotValue(index, initials[index] || ''));
 }
 function getInitials() {
   return ui.initialSlots.map((slot) => slot.dataset.value || '').filter(Boolean).join('');
@@ -194,19 +188,14 @@ function setInitialsDisabled(disabled) {
   });
 }
 function stepInitial(index, amount) {
-  const slot = ui.initialSlots[index];
-  const current = INITIALS_CHARS.indexOf(slot.dataset.value || '');
-  const next = current < 0
-    ? (amount > 0 ? 0 : INITIALS_CHARS.length - 1)
-    : (current + amount + INITIALS_CHARS.length) % INITIALS_CHARS.length;
-  setSlotValue(index, INITIALS_CHARS[next]);
+  setSlotValue(index, stepInitialValue(ui.initialSlots[index].dataset.value || '', amount));
 }
 function setSlotValue(index, value) {
   const slot = ui.initialSlots[index];
   slot.dataset.value = value;
   slot.textContent = value || '_';
   slot.setAttribute('aria-valuetext', value || 'blank');
-  slot.setAttribute('aria-valuenow', String(Math.max(0, INITIALS_CHARS.indexOf(value))));
+  slot.setAttribute('aria-valuenow', String(INITIALS_CHARS.indexOf(value)));
 }
 function focusInitial(index) {
   ui.initialSlots[Math.max(0, Math.min(ui.initialSlots.length - 1, index))].focus();
