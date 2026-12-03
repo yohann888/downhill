@@ -410,9 +410,11 @@ youtubePlay.addEventListener('click', () => { void playYouTubeLink(); });
 const menuRider = document.querySelector('#menu-rider .rider-options');
 const riderButtons = new Map();
 function syncRiderUi(loading = false) {
+  const controllerFocus = rootClasses.contains('gamepad-active') ? document.activeElement : null;
   for (const [id, button] of riderButtons) {
     button.setAttribute('aria-pressed', String(id === selectedRider));
-    button.disabled = loading;
+    button.setAttribute('aria-disabled', String(loading));
+    button.disabled = loading && button !== controllerFocus;
   }
 }
 for (const option of RIDER_OPTIONS) {
@@ -427,6 +429,7 @@ for (const option of RIDER_OPTIONS) {
   label.textContent = option.label;
   button.append(portrait, label);
   button.addEventListener('click', async () => {
+    if (button.getAttribute('aria-disabled') === 'true') return;
     selectedRider = saveRiderPreference(option.id);
     syncRiderUi(true);
     await applySelectedRider();

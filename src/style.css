@@ -236,7 +236,7 @@ kbd { display: inline-block; min-width: 24px; padding: 3px 6px 2px; border: 2px 
 .rider-card { display: grid; grid-template-columns: 54px auto; align-items: center; gap: 8px; min-width: 150px; padding: 5px 10px 5px 5px !important; border: 2px solid #ff2bd6 !important; border-radius: 4px !important; background: rgba(10,2,30,.85) !important; color: #fff !important; box-shadow: 3px 3px 0 #1a0638 !important; font: 9px/1.4 'Press Start 2P', monospace !important; text-transform: uppercase; }
 .rider-card img { width: 54px; height: 58px; border-radius: 2px; object-fit: cover; background: rgba(34,232,255,.12); }
 .rider-card[aria-pressed="true"] { color: #1a0638 !important; background: linear-gradient(180deg, #fff7a8, #ffe14a 45%, #ff9a1f) !important; border-color: #1a0638 !important; box-shadow: 3px 3px 0 #ff2bd6, 0 0 14px rgba(255,225,74,.5) !important; }
-.rider-card[disabled] { opacity: .7; cursor: wait; }
+.rider-card[aria-disabled="true"] { opacity: .7; cursor: wait; }
 @media (max-width: 420px) {
   .rider-options { gap: 6px; }
   .rider-card { grid-template-columns: 44px auto; gap: 6px; min-width: 0; width: calc(50% - 3px); padding: 4px 6px 4px 4px !important; font-size: 7px !important; }
