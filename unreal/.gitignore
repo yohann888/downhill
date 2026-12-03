@@ -1,0 +1,7 @@
+/build/
+/Downhill/Binaries/
+/Downhill/DerivedDataCache/
+/Downhill/Intermediate/
+/Downhill/Saved/
+/Downhill/.vs/
+/Downhill/*.sln
