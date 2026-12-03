@@ -45,12 +45,19 @@ void ADownhillGameMode::StartPlay()
 
 void ADownhillGameMode::StartRace(DownhillSim::Bike& Bike)
 {
+    RetryBestSave();
     Time=Penalty=CrashTimer=SplitExpires=0;
     Checkpoint=0;
     Splits.Reset();
     Bike=DownhillSim::Bike{};
     Track->ResetCourse();
     Respawn(Bike,false);
+}
+
+void ADownhillGameMode::RetryBestSave()
+{
+    if (BestSavePending)
+        BestSavePending=!UGameplayStatics::SaveGameToSlot(Best,SaveSlot,0);
 }
 
 void ADownhillGameMode::Respawn(DownhillSim::Bike& Bike, bool Manual)
@@ -108,8 +115,9 @@ bool ADownhillGameMode::AdvanceRace(DownhillSim::Bike& Bike)
             Best=NewObject<UDownhillRaceSave>(this);
             Best->BestTime=GetTime();
             Best->BestSplits=Splits;
-            UGameplayStatics::SaveGameToSlot(Best,SaveSlot,0);
+            BestSavePending=true;
         }
+        RetryBestSave();
     }
     return false;
 }

@@ -44,6 +44,8 @@ public:
     bool AdvanceRace(DownhillSim::Bike& Bike);
 
 private:
+    void RetryBestSave();
+
     UPROPERTY()
     TObjectPtr<ADownhillTrack> Track;
     UPROPERTY()
@@ -52,4 +54,5 @@ private:
     TArray<double> Splits;
     double Time = 0, Penalty = 0, CrashTimer = 0, SplitDelta = 0, SplitExpires = 0;
     int32 Checkpoint = 0;
+    bool BestSavePending = false;
 };
